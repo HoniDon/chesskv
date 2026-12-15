@@ -16,14 +16,17 @@ RECURRENT_LAYERS = {
     "gru": layers.GRU,
 }
 
+DEFAULT_EMBEDDING_DIM = 64
+DEFAULT_UNITS = 128
+
 
 def build_model(
     architecture: str,
     num_classes: int,
     window: int,
     *,
-    embedding_dim: int = 32,
-    units: int = 64,
+    embedding_dim: int = DEFAULT_EMBEDDING_DIM,
+    units: int = DEFAULT_UNITS,
 ) -> keras.Model:
     """Build an uncompiled RNN, LSTM or GRU model with a shared shape.
 
@@ -39,7 +42,7 @@ def build_model(
         [
             # Each input row is a sequence of `window` move ids.
             keras.Input(shape=(window,), dtype="int32", name="moves"),
-            # Integer id -> learned 32-dimensional vector.
+            # Integer id -> learned vector of size `embedding_dim`.
             layers.Embedding(
                 input_dim=num_classes,
                 output_dim=embedding_dim,
@@ -58,7 +61,11 @@ def build_model(
 
 # Small public wrappers so the three models have explicit, readable names.
 def build_rnn(
-    num_classes: int, window: int, *, embedding_dim: int = 32, units: int = 64
+    num_classes: int,
+    window: int,
+    *,
+    embedding_dim: int = DEFAULT_EMBEDDING_DIM,
+    units: int = DEFAULT_UNITS,
 ) -> keras.Model:
     return build_model(
         "rnn", num_classes, window, embedding_dim=embedding_dim, units=units
@@ -66,7 +73,11 @@ def build_rnn(
 
 
 def build_lstm(
-    num_classes: int, window: int, *, embedding_dim: int = 32, units: int = 64
+    num_classes: int,
+    window: int,
+    *,
+    embedding_dim: int = DEFAULT_EMBEDDING_DIM,
+    units: int = DEFAULT_UNITS,
 ) -> keras.Model:
     return build_model(
         "lstm", num_classes, window, embedding_dim=embedding_dim, units=units
@@ -74,7 +85,11 @@ def build_lstm(
 
 
 def build_gru(
-    num_classes: int, window: int, *, embedding_dim: int = 32, units: int = 64
+    num_classes: int,
+    window: int,
+    *,
+    embedding_dim: int = DEFAULT_EMBEDDING_DIM,
+    units: int = DEFAULT_UNITS,
 ) -> keras.Model:
     return build_model(
         "gru", num_classes, window, embedding_dim=embedding_dim, units=units

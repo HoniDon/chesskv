@@ -15,13 +15,79 @@ from time import perf_counter
 from tensorflow import keras
 
 from chess_data import Windows, load_dataset, make_windows
-from models import build_gru, build_lstm, build_rnn
+from models import (
+    DEFAULT_EMBEDDING_DIM,
+    DEFAULT_UNITS,
+    build_gru,
+    build_lstm,
+    build_rnn,
+)
+
+DEFAULT_EPOCHS = 30
+DEFAULT_BATCH_SIZE = 128
+DEFAULT_PATIENCE = 5
 
 BUILDERS = {
     "rnn": build_rnn,
     "lstm": build_lstm,
     "gru": build_gru,
 }
+
+
+class EpochProgress(keras.callbacks.Callback):
+    """Print the result of each completed epoch and a final summary."""
+
+    def __init__(self, architecture: str, window: int) -> None:
+        super().__init__()
+        self.architecture = architecture.upper()
+        self.window = window
+        self.total_epochs = 0
+        self.epochs_completed = 0
+        self.epoch_started_at = 0.0
+        self.best_val_loss = float("inf")
+        self.best_epoch = 0
+
+    @property
+    def prefix(self) -> str:
+        return f"[{self.architecture} w{self.window}]"
+
+    def on_train_begin(self, logs=None) -> None:
+        self.total_epochs = int(self.params.get("epochs", 0))
+
+    def on_epoch_begin(self, epoch: int, logs=None) -> None:
+        self.epoch_started_at = perf_counter()
+
+    def on_epoch_end(self, epoch: int, logs=None) -> None:
+        logs = logs or {}
+        self.epochs_completed = epoch + 1
+        epoch_seconds = perf_counter() - self.epoch_started_at
+        loss = logs.get("loss")
+        val_loss = logs.get("val_loss")
+
+        if val_loss is not None and float(val_loss) < self.best_val_loss:
+            self.best_val_loss = float(val_loss)
+            self.best_epoch = epoch + 1
+
+        parts = [f"epoch {epoch + 1}/{self.total_epochs}", f"{epoch_seconds:.1f}s"]
+        if loss is not None:
+            parts.append(f"loss {float(loss):.4f}")
+        if val_loss is not None:
+            parts.append(f"val_loss {float(val_loss):.4f}")
+        print(f"{self.prefix} " + " | ".join(parts), flush=True)
+
+    def on_train_end(self, logs=None) -> None:
+        reason = (
+            "early stopping"
+            if self.epochs_completed < self.total_epochs
+            else "maximum epochs reached"
+        )
+        print(
+            f"{self.prefix} finished {self.epochs_completed}/{self.total_epochs} "
+            f"epochs ({reason}); best val_loss {self.best_val_loss:.4f} "
+            f"at epoch {self.best_epoch}",
+            flush=True,
+        )
+
 
 def train_one(
     architecture: str,
@@ -37,7 +103,6 @@ def train_one(
     patience: int,
     seed: int,
     model_path: Path,
-    verbose: int = 2,
 ) -> tuple[keras.Model, keras.callbacks.History, float]:
     """Build, compile and fit one architecture; return model, history and seconds."""
     # Start from an empty graph so previous models do not stay in memory.
@@ -55,6 +120,12 @@ def train_one(
         optimizer=keras.optimizers.Adam(learning_rate=0.001),
         loss="sparse_categorical_crossentropy",
     )
+    prefix = f"[{architecture.upper()} w{window}]"
+    print(
+        f"\n{prefix} {train.y.size:,} train / {val.y.size:,} val examples | "
+        f"{model.count_params():,} params | max {epochs} epochs | batch {batch_size}",
+        flush=True,
+    )
 
     start = perf_counter()
     history = model.fit(
@@ -64,8 +135,9 @@ def train_one(
         epochs=epochs,
         batch_size=batch_size,
         shuffle=False,
-        verbose=verbose,
+        verbose=0,
         callbacks=[
+            EpochProgress(architecture, window),
             keras.callbacks.EarlyStopping(
                 monitor="val_loss",
                 patience=patience,
@@ -97,14 +169,29 @@ def main(argv: list[str] | None = None) -> None:
         help="Directory for the saved .keras models.",
     )
     parser.add_argument("--window", type=int, default=16, help="Moves in one input window.")
-    parser.add_argument("--epochs", type=int, default=10, help="Maximum training epochs.")
-    parser.add_argument("--batch-size", type=int, default=128)
-    parser.add_argument("--units", type=int, default=64, help="Hidden size of the recurrent layer.")
-    parser.add_argument("--embedding-dim", type=int, default=32, help="Size of a move embedding.")
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        default=DEFAULT_EPOCHS,
+        help=f"Maximum training epochs (default: {DEFAULT_EPOCHS}).",
+    )
+    parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
+    parser.add_argument(
+        "--units",
+        type=int,
+        default=DEFAULT_UNITS,
+        help="Hidden size of the recurrent layer.",
+    )
+    parser.add_argument(
+        "--embedding-dim",
+        type=int,
+        default=DEFAULT_EMBEDDING_DIM,
+        help="Size of a move embedding.",
+    )
     parser.add_argument(
         "--patience",
         type=int,
-        default=3,
+        default=DEFAULT_PATIENCE,
         help="Epochs without validation improvement before early stopping.",
     )
     parser.add_argument("--seed", type=int, default=42)
@@ -125,7 +212,6 @@ def main(argv: list[str] | None = None) -> None:
 
     for architecture in BUILDERS:
         model_path = args.models_dir / f"{architecture}.keras"
-        print(f"\nTraining {architecture.upper()} ...")
         _, _, training_seconds = train_one(
             architecture,
             train,

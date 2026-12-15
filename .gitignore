@@ -174,3 +174,4 @@ cython_debug/
 
 /models/
 /results/
+.DS_Store

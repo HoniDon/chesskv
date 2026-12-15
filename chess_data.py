@@ -8,7 +8,7 @@ start time, whole games at a time, so train comes before validation and test.
 
 Typical use::
 
-    python chess_data.py --max-games 20000
+    python chess_data.py
     python - <<'EOF'
     from chess_data import load_dataset, make_windows
     ds = load_dataset("data/chess_sequences.npz")
@@ -36,6 +36,8 @@ MOVE_OFFSET = 2
 SPLIT_NAMES = ("train", "val", "test")
 SPLIT_CODES = {"train": 0, "val": 1, "validation": 1, "test": 2}
 TIME_CONTROLS = ("Rapid", "Blitz")
+DEFAULT_MAX_GAMES = 50_000
+DEFAULT_MONTHS = 4
 
 
 class Windows(NamedTuple):
@@ -410,7 +412,19 @@ def main(argv: list[str] | None = None) -> None:
         "files",
         nargs="*",
         type=Path,
-        help="PGN / .pgn.zst files (default: all .pgn and .pgn.zst files in ./data).",
+        help=(
+            "PGN / .pgn.zst files. If omitted, use the first --months archives "
+            "found in ./data."
+        ),
+    )
+    parser.add_argument(
+        "--months",
+        type=int,
+        default=DEFAULT_MONTHS,
+        help=(
+            "When FILES is omitted, use only the first N sorted archive files "
+            f"from ./data (default: {DEFAULT_MONTHS}); 0 uses all archives."
+        ),
     )
     parser.add_argument(
         "-o",
@@ -422,10 +436,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--max-games",
         type=int,
-        default=20_000,
+        default=DEFAULT_MAX_GAMES,
         help=(
             "Total kept games, spread evenly across the input files; "
-            "0 means no limit (default: 20000)."
+            f"0 means no limit (default: {DEFAULT_MAX_GAMES:,})."
         ),
     )
     parser.add_argument(
@@ -450,9 +464,17 @@ def main(argv: list[str] | None = None) -> None:
 
     root = Path(__file__).resolve().parent
     data_dir = root / "data"
-    files = args.files or sorted(
+    available_files = sorted(
         p for p in data_dir.glob("*") if p.name.endswith(".pgn") or p.name.endswith(".pgn.zst")
     )
+    if args.files:
+        files = args.files
+    else:
+        files = available_files
+        if args.months < 0:
+            parser.error("--months must be non-negative.")
+        if args.months:
+            files = files[: args.months]
     if not files:
         parser.error(f"No .pgn or .pgn.zst files found in {data_dir}; run fetch_data.sh first.")
 
