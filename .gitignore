@@ -163,3 +163,11 @@ cython_debug/
 #.idea/
 
 /data/
+/.idea/vcs.xml
+/lab_10_pol_context_embeddings_completed.ipynb
+/lab_09_pol_eurpln_lstm_completed.ipynb
+/.idea/.gitignore
+/.idea/chesskv.iml
+/lab_09_pol_eurpln_gru_completed.ipynb
+/.idea/modules.xml
+/.idea/inspectionProfiles/profiles_settings.xml
