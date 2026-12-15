@@ -14,16 +14,17 @@ from time import perf_counter
 
 from tensorflow import keras
 
-from chess_data import Windows, load_dataset, make_windows
+from chess_data import DEFAULT_MAX_GAMES, Windows, load_dataset, make_windows
 from models import (
     DEFAULT_EMBEDDING_DIM,
+    DEFAULT_DROPOUT,
     DEFAULT_UNITS,
     build_gru,
     build_lstm,
     build_rnn,
 )
 
-DEFAULT_EPOCHS = 30
+DEFAULT_EPOCHS = 40
 DEFAULT_BATCH_SIZE = 128
 DEFAULT_PATIENCE = 5
 
@@ -100,6 +101,7 @@ def train_one(
     batch_size: int,
     units: int,
     embedding_dim: int,
+    dropout: float,
     patience: int,
     seed: int,
     model_path: Path,
@@ -115,6 +117,7 @@ def train_one(
         window=window,
         embedding_dim=embedding_dim,
         units=units,
+        dropout=dropout,
     )
     model.compile(
         optimizer=keras.optimizers.Adam(learning_rate=0.001),
@@ -123,7 +126,8 @@ def train_one(
     prefix = f"[{architecture.upper()} w{window}]"
     print(
         f"\n{prefix} {train.y.size:,} train / {val.y.size:,} val examples | "
-        f"{model.count_params():,} params | max {epochs} epochs | batch {batch_size}",
+        f"{model.count_params():,} params | max {epochs} epochs | batch {batch_size} "
+        f"| dropout {dropout:g}",
         flush=True,
     )
 
@@ -189,6 +193,12 @@ def main(argv: list[str] | None = None) -> None:
         help="Size of a move embedding.",
     )
     parser.add_argument(
+        "--dropout",
+        type=float,
+        default=DEFAULT_DROPOUT,
+        help="Dropout after the recurrent layer.",
+    )
+    parser.add_argument(
         "--patience",
         type=int,
         default=DEFAULT_PATIENCE,
@@ -198,6 +208,16 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     data = load_dataset(args.data)
+    print(
+        f"Dataset: {data.num_games:,} games | {data.num_classes:,} classes | "
+        f"{len(data.vocab):,} vocabulary moves."
+    )
+    if data.num_games < DEFAULT_MAX_GAMES:
+        print(
+            f"Warning: this dataset has {data.num_games:,} games, below the "
+            f"default {DEFAULT_MAX_GAMES:,}. Rebuild it with chess_data.py for "
+            "the larger run."
+        )
     # min_history=window keeps only examples with a complete move history.
     train = make_windows(data, "train", window=args.window, min_history=args.window)
     val = make_windows(data, "val", window=args.window, min_history=args.window)
@@ -222,6 +242,7 @@ def main(argv: list[str] | None = None) -> None:
             batch_size=args.batch_size,
             units=args.units,
             embedding_dim=args.embedding_dim,
+            dropout=args.dropout,
             patience=args.patience,
             seed=args.seed,
             model_path=model_path,

@@ -36,7 +36,7 @@ MOVE_OFFSET = 2
 SPLIT_NAMES = ("train", "val", "test")
 SPLIT_CODES = {"train": 0, "val": 1, "validation": 1, "test": 2}
 TIME_CONTROLS = ("Rapid", "Blitz")
-DEFAULT_MAX_GAMES = 50_000
+DEFAULT_MAX_GAMES = 100_000
 DEFAULT_MONTHS = 4
 
 
