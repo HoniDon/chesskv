@@ -171,3 +171,5 @@ cython_debug/
 /lab_09_pol_eurpln_gru_completed.ipynb
 /.idea/modules.xml
 /.idea/inspectionProfiles/profiles_settings.xml
+
+/models/

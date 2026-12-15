@@ -1,0 +1,81 @@
+"""Three recurrent architectures for predicting the next chess move.
+
+All models share the same interface: they take a window of previous move ids
+and return a probability for every class in the dataset vocabulary. Only the
+recurrent layer differs, so the comparison is fair.
+"""
+
+from __future__ import annotations
+
+from tensorflow import keras
+from tensorflow.keras import layers
+
+RECURRENT_LAYERS = {
+    "rnn": layers.SimpleRNN,
+    "lstm": layers.LSTM,
+    "gru": layers.GRU,
+}
+
+
+def build_model(
+    architecture: str,
+    num_classes: int,
+    window: int,
+    *,
+    embedding_dim: int = 32,
+    units: int = 64,
+) -> keras.Model:
+    """Build an uncompiled RNN, LSTM or GRU model with a shared shape.
+
+    ``architecture`` is one of ``"rnn"``, ``"lstm"`` or ``"gru"``.
+    ``num_classes`` is ``MoveDataset.num_classes`` from ``chess_data.py``.
+    ``window`` is the number of past moves in one input row.
+    """
+    if architecture not in RECURRENT_LAYERS:
+        raise ValueError(f"Unknown architecture {architecture!r}; use rnn, lstm or gru.")
+
+    recurrent_layer = RECURRENT_LAYERS[architecture]
+    model = keras.Sequential(
+        [
+            # Each input row is a sequence of `window` move ids.
+            keras.Input(shape=(window,), dtype="int32", name="moves"),
+            # Integer id -> learned 32-dimensional vector.
+            layers.Embedding(
+                input_dim=num_classes,
+                output_dim=embedding_dim,
+                name="move_embedding",
+            ),
+            # The only layer that changes between the three models. It outputs
+            # the last hidden state, i.e. one vector per training example.
+            recurrent_layer(units, return_sequences=False, name="recurrent_layer"),
+            # One score per class; softmax gives a probability distribution.
+            layers.Dense(num_classes, activation="softmax", name="next_move"),
+        ],
+        name=f"{architecture}_next_move_model",
+    )
+    return model
+
+
+# Small public wrappers so the three models have explicit, readable names.
+def build_rnn(
+    num_classes: int, window: int, *, embedding_dim: int = 32, units: int = 64
+) -> keras.Model:
+    return build_model(
+        "rnn", num_classes, window, embedding_dim=embedding_dim, units=units
+    )
+
+
+def build_lstm(
+    num_classes: int, window: int, *, embedding_dim: int = 32, units: int = 64
+) -> keras.Model:
+    return build_model(
+        "lstm", num_classes, window, embedding_dim=embedding_dim, units=units
+    )
+
+
+def build_gru(
+    num_classes: int, window: int, *, embedding_dim: int = 32, units: int = 64
+) -> keras.Model:
+    return build_model(
+        "gru", num_classes, window, embedding_dim=embedding_dim, units=units
+    )

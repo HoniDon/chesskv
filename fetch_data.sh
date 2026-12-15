@@ -28,7 +28,7 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 output_dir="${1:-$script_dir/data}"
 # max range from 2018-05 to 2023-11
 start_month="${2:-2018-05}"
-end_month="${3:-2018-08}"
+end_month="${3:-2023-11}"
 
 validate_month() {
     local value="$1"
