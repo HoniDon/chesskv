@@ -173,3 +173,4 @@ cython_debug/
 /.idea/inspectionProfiles/profiles_settings.xml
 
 /models/
+/results/

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from time import perf_counter
 
 from tensorflow import keras
 
@@ -36,8 +37,9 @@ def train_one(
     patience: int,
     seed: int,
     model_path: Path,
-) -> keras.Model:
-    """Build, compile and fit one architecture; return it with best weights."""
+    verbose: int = 2,
+) -> tuple[keras.Model, keras.callbacks.History, float]:
+    """Build, compile and fit one architecture; return model, history and seconds."""
     # Start from an empty graph so previous models do not stay in memory.
     keras.backend.clear_session()
     keras.utils.set_random_seed(seed)
@@ -54,14 +56,15 @@ def train_one(
         loss="sparse_categorical_crossentropy",
     )
 
-    model.fit(
+    start = perf_counter()
+    history = model.fit(
         train.X,
         train.y,
         validation_data=(val.X, val.y),
         epochs=epochs,
         batch_size=batch_size,
         shuffle=False,
-        verbose=2,
+        verbose=verbose,
         callbacks=[
             keras.callbacks.EarlyStopping(
                 monitor="val_loss",
@@ -75,7 +78,8 @@ def train_one(
             ),
         ],
     )
-    return model
+    training_seconds = perf_counter() - start
+    return model, history, training_seconds
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -122,7 +126,7 @@ def main(argv: list[str] | None = None) -> None:
     for architecture in BUILDERS:
         model_path = args.models_dir / f"{architecture}.keras"
         print(f"\nTraining {architecture.upper()} ...")
-        train_one(
+        _, _, training_seconds = train_one(
             architecture,
             train,
             val,
@@ -136,7 +140,10 @@ def main(argv: list[str] | None = None) -> None:
             seed=args.seed,
             model_path=model_path,
         )
-        print(f"Best {architecture.upper()} model saved to {model_path}.")
+        print(
+            f"Best {architecture.upper()} model saved to {model_path} "
+            f"({training_seconds:.1f}s)."
+        )
 
 
 if __name__ == "__main__":

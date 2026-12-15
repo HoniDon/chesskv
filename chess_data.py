@@ -343,17 +343,22 @@ def make_windows(
     split: str | int = "train",
     window: int = 16,
     min_history: int = 0,
+    min_ply: int = 0,
 ) -> Windows:
     """Build left-padded history windows and next-move targets for one split.
 
     For a target at ply ``t`` the input is the up-to-``window`` moves before
     ply ``t``.  Targets outside the training vocabulary (and padding) are
-    skipped, so every returned ``y`` is a valid class id >= 2.
+    skipped, so every returned ``y`` is a valid class id >= 2.  ``min_ply``
+    skips targets before that ply and is useful when different window lengths
+    must be compared on exactly the same target positions.
     """
     if window < 1:
         raise ValueError("window must be positive.")
     if not 0 <= min_history <= window:
         raise ValueError("min_history must be between 0 and window.")
+    if min_ply < 0:
+        raise ValueError("min_ply must not be negative.")
     split_code = _split_code(split)
     games = np.flatnonzero(dataset.splits == split_code)
 
@@ -366,6 +371,8 @@ def make_windows(
         end = int(dataset.offsets[game_index + 1])
         game_moves = dataset.moves[start:end]
         for ply, target in enumerate(game_moves):
+            if ply < min_ply:
+                continue
             target_id = int(target)
             if target_id < MOVE_OFFSET:
                 continue

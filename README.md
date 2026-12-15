@@ -45,16 +45,29 @@ X_val, y_val, side_val, lengths_val = make_windows(data, "val", window=16, min_h
 - **LSTM** adds a cell state and three gates for longer memory.
 - **GRU** has update/reset gates and fewer parameters than LSTM.
 
-Only the recurrent layer changes, so differences in results can be attributed to the architecture. `train_models.py` trains all three on the training games, uses validation games for early stopping, and saves the best model of each architecture to `models/rnn.keras`, `models/lstm.keras` and `models/gru.keras`. The test split is not loaded during training; it is reserved for the next evaluation step.
+Only the recurrent layer changes, so differences in results can be attributed to the architecture. `train_models.py` trains all three on the training games, uses validation games for early stopping, and saves the best model of each architecture to `models/rnn.keras`, `models/lstm.keras` and `models/gru.keras`. The test split is not loaded during training; `run_experiments.py` evaluates it afterwards.
 
 Training uses only positions with a complete history window (`min_history=window`), so each input has exactly `window` real moves and no padding.
 
-## Planned comparison
+## Experiment and results
 
-- **Baseline:** most frequent next move (optionally conditioned on the previous move).
-- **Models (Keras):** `Embedding -> RNN / LSTM / GRU -> Dense(softmax)`.
-- **Sequence length:** train with windows of 4, 8, 16 and 32 moves and compare.
-- **Metrics:** validation/test loss, top-1/top-5 accuracy, parameter count and training time.
+Run the comparison (bigram baseline plus RNN, LSTM and GRU for window lengths 2, 4, 8 and 16):
+
+```bash
+python run_experiments.py
+```
+
+The baseline is an add-alpha smoothed bigram frequency model that uses the previous move only. All sequence-length runs are evaluated on the same target positions (at least 16 moves of history), so only the input window length changes.
+
+The `results/` folder contains:
+
+- `model_comparison.csv` - metrics for the primary 16-move window,
+- `sequence_length.csv` - metrics for every architecture and window length,
+- `training_history.csv` - training and validation loss per epoch,
+- `metadata.json` - dataset and experiment settings,
+- `figures/model_comparison.png` - accuracy, loss, parameter count and training time,
+- `figures/sequence_length.png` - effect of the input window length,
+- `figures/training_curves.png` - training and validation loss curves.
 
 **Leakage checks:** splits are chronological and made at game level; inputs contain only moves before the target; vocabulary and other statistics are estimated on training games only. Validation and test games are always later than training games.
 
