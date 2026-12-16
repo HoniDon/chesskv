@@ -15,9 +15,9 @@ from pathlib import Path
 
 import numpy as np
 
-from chess_data import DEFAULT_MAX_GAMES, MOVE_OFFSET, load_dataset, make_windows
+from chess_data import MOVE_OFFSET, load_dataset, make_windows
 from comparison_plots import generate_all_plots
-from models import DEFAULT_DROPOUT, DEFAULT_EMBEDDING_DIM, DEFAULT_UNITS
+from architectures import DEFAULT_EMBEDDING_DIM, DEFAULT_UNITS
 from train_models import (
     BUILDERS,
     DEFAULT_BATCH_SIZE,
@@ -135,23 +135,6 @@ def write_csv(path: Path, rows: list[dict], fieldnames: list[str]) -> None:
         writer.writerows(rows)
 
 
-def print_primary_summary(rows: list[dict], window: int) -> None:
-    print(f"\nTest results at window {window}:", flush=True)
-    print(
-        f"{'model':<16}{'params':>10}{'train_s':>9}{'test_loss':>10}"
-        f"{'top1':>8}{'top5':>8}"
-    )
-    for row in rows:
-        params = "-" if row["parameters"] is None else f"{row['parameters']:,}"
-        time = "-" if row["training_time_s"] is None else f"{row['training_time_s']:.1f}"
-        print(
-            f"{row['model']:<16}{params:>10}{time:>9}"
-            f"{row['test_loss']:>10.4f}{row['top1_accuracy_pct']:>8.2f}"
-            f"{row['top5_accuracy_pct']:>8.2f}",
-            flush=True,
-        )
-
-
 def train_window_models(
     data,
     window: int,
@@ -181,7 +164,6 @@ def train_window_models(
             batch_size=args.batch_size,
             units=args.units,
             embedding_dim=args.embedding_dim,
-            dropout=args.dropout,
             patience=args.patience,
             seed=args.seed,
             model_path=model_path,
@@ -236,7 +218,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
     parser.add_argument("--units", type=int, default=DEFAULT_UNITS)
     parser.add_argument("--embedding-dim", type=int, default=DEFAULT_EMBEDDING_DIM)
-    parser.add_argument("--dropout", type=float, default=DEFAULT_DROPOUT)
     parser.add_argument("--patience", type=int, default=DEFAULT_PATIENCE)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
@@ -253,18 +234,6 @@ def main(argv: list[str] | None = None) -> None:
     figures_dir = args.results_dir / "figures"
 
     data = load_dataset(args.data)
-    print(
-        f"Dataset: {data.num_games:,} games | {data.num_classes:,} classes | "
-        f"{len(data.vocab):,} vocabulary moves.",
-        flush=True,
-    )
-    if data.num_games < DEFAULT_MAX_GAMES:
-        print(
-            f"Warning: this dataset has {data.num_games:,} games, below the "
-            f"default {DEFAULT_MAX_GAMES:,}. Rebuild it with chess_data.py for "
-            "the larger run.",
-            flush=True,
-        )
     split_counts: dict[int, dict[str, int]] = {}
 
     print(f"Primary window {args.primary_window}:", flush=True)
@@ -411,7 +380,6 @@ def main(argv: list[str] | None = None) -> None:
             "batch_size": args.batch_size,
             "units": args.units,
             "embedding_dim": args.embedding_dim,
-            "dropout": args.dropout,
             "patience": args.patience,
             "seed": args.seed,
             "optimizer": "Adam(learning_rate=0.001)",
@@ -459,7 +427,6 @@ def main(argv: list[str] | None = None) -> None:
         max_epochs=args.epochs,
         figures_dir=figures_dir,
     )
-    print_primary_summary(primary_rows, args.primary_window)
     print(f"Results written to {args.results_dir.resolve()}")
 
 
